@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Timing de Grafitis — PeakyBoys</title>
+  <meta name="description" content="Registro y timing automático de grafitis para PeakyBoys en GTA RP." />
+  <style>
+    :root{ --bg:#2a0000; --card:#3b0000; --accent:#ff4d4d; --muted:#ff9999; --glass: rgba(255,0,0,0.1); --radius:12px; --maxw:1200px; font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial; }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#400000 0%, var(--bg) 100%);color:#ffe6e6;line-height:1.45}
+    .container{max-width:var(--maxw);margin:28px auto;padding:20px}
+    .card{background:linear-gradient(180deg, rgba(255,0,0,0.05), rgba(255,0,0,0.03));padding:18px;border-radius:var(--radius);box-shadow:0 6px 24px rgba(60,0,0,0.6)}
+    h1{margin:0;font-size:20px}
+    p.lead{color:var(--muted);margin:0}
+    input[type=text], input[type=password], input[type=datetime-local], select, textarea{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:transparent;color:inherit;margin-top:10px}
+    button{padding:10px 12px;border-radius:10px;border:0;background:var(--accent);color:#2a0000;font-weight:700;cursor:pointer;margin-top:12px}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:8px 6px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.05);font-size:13px}
+    th{color:var(--muted);font-weight:700}
+    .hidden{display:none}
+    .status-active{background:#660000;color:#ff9999;padding:4px 8px;border-radius:8px;display:inline-block}
+    .status-deleted{background:#330000;color:#ffcccc;padding:4px 8px;border-radius:8px;display:inline-block}
+    .small{padding:6px 10px;font-size:13px;margin-top:0;cursor:pointer}
+  </style>
+</head>
+<body>
+
+<div class="container" id="loginContainer">
+  <div class="card">
+    <h1>Inicio de sesión — PeakyBoys</h1>
+    <form id="loginForm">
+      <input type="text" id="loginName" placeholder="Nombre de usuario" required />
+      <input type="password" id="loginPass" placeholder="Contraseña" required />
+      <button type="submit">Iniciar sesión</button>
+    </form>
+    <p id="loginError" style="color:#ff8080;margin-top:8px;display:none">Usuario o contraseña incorrectos.</p>
+  </div>
+</div>
+
+<div class="container hidden" id="mainContainer">
+  <header>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="width:48px;height:48px;background:linear-gradient(135deg,var(--accent),#ff1a1a);border-radius:10px;display:grid;place-items:center;font-weight:800">PB</div>
+      <div>
+        <h1>Timing de Grafitis — PeakyBoys</h1>
+        <div class="lead">Registro en tiempo real de grafitis con temporizador hasta 12-15 h.</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+      <button id="exportBtn" class="small">Exportar CSV</button>
+      <button id="importBtn" class="small">Importar CSV</button>
+      <button id="clearBtn" class="small">Borrar todo</button>
+      <input id="importFile" type="file" accept="text/csv" style="display:none" />
+    </div>
+  </header>
+
+  <section style="margin-top:18px;display:grid;grid-template-columns:380px 1fr;gap:18px">
+    <aside>
+      <div class="card">
+        <h3>Nuevo registro</h3>
+        <form id="form">
+          <input type="datetime-local" id="fecha" required />
+          <input type="text" id="nombre" placeholder="Nombre del Graffiti" required />
+          <input type="text" id="zona" placeholder="Zona / Ubicación" />
+          <input type="text" id="autor" placeholder="Autor" />
+          <input type="text" id="crew" placeholder="Crew" value="PeakyBoys" />
+          <select id="duracion">
+            <option value="12">12</option>
+            <option value="13">13</option>
+            <option value="14">14</option>
+            <option value="15">15</option>
+          </select>
+          <select id="estado">
+            <option value="Activo">Activo</option>
+            <option value="Borrado">Borrado</option>
+          </select>
+          <textarea id="obs" rows="3" placeholder="Observaciones"></textarea>
+          <button type="submit">Agregar</button>
+        </form>
+      </div>
+    </aside>
+
+    <main>
+      <div class="card">
+        <h3>Tabla de Grafitis</h3>
+        <table id="tabla">
+          <thead>
+            <tr>
+              <th>Fecha / Hora</th>
+              <th>Nombre</th>
+              <th>Zona</th>
+              <th>Autor</th>
+              <th>Crew</th>
+              <th>Estado</th>
+              <th>Tiempo Restante</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </main>
+  </section>
+
+  <footer style="margin-top:14px;color:var(--muted);font-size:13px">Plantilla creada por PeakyBoys — temporizador configurable 12-15 h.</footer>
+</div>
+
+<script>
+// Usuarios
+const USERS = [
+  {name:'peaky', pass:'1234'},
+  {name:'peakycupula', pass:'cupula123'}
+];
+
+const loginForm=document.getElementById('loginForm');
+const loginError=document.getElementById('loginError');
+const loginContainer=document.getElementById('loginContainer');
+const mainContainer=document.getElementById('mainContainer');
+
+loginForm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const name=document.getElementById('loginName').value;
+  const pass=document.getElementById('loginPass').value;
+  const user=USERS.find(u=>u.name===name&&u.pass===pass);
+  if(user){loginContainer.classList.add('hidden'); mainContainer.classList.remove('hidden');}
+  else{loginError.style.display='block';}
+});
+
+// Manejo de grafitis
+let data=JSON.parse(localStorage.getItem('grafitis_peaky')||'[]');
+const form=document.getElementById('form');
+const tablaBody=document.querySelector('#tabla tbody');
+const exportBtn=document.getElementById('exportBtn');
+const importBtn=document.getElementById('importBtn');
+const importFile=document.getElementById('importFile');
+const clearBtn=document.getElementById('clearBtn');
+
+function render(){
+  tablaBody.innerHTML='';
+  data.forEach((d,index)=>{
+    const tr=document.createElement('tr');
+    const fecha=new Date(d.fechaISO);
+    const now=new Date();
+    const endTime=new Date(fecha.getTime()+d.duracion*60*60*1000);
+    const diff=Math.max(0,endTime-now);
+    const horas=Math.floor(diff/3600000);
+    const min=Math.floor((diff%3600000)/60000);
+    tr.innerHTML=`
+      <td>${fecha.toLocaleString()}</td>
+      <td>${d.nombre}</td>
+      <td>${d.zona}</td>
+      <td>${d.autor}</td>
+      <td>${d.crew}</td>
+      <td><span class='${d.estado==='Activo'?'status-active':'status-deleted'}'>${d.estado}</span></td>
+      <td>${horas}h ${min}m</td>
+      <td>
+        <button onclick='editEntry(${index})' class='small'>Editar</button>
+        <button onclick='deleteEntry(${index})' class='small'>Borrar</button>
+      </td>
+    `;
+    tablaBody.appendChild(tr);
+  });
+  localStorage.setItem('grafitis_peaky',JSON.stringify(data));
+}
+
+form.addEventListener('submit', e=>{
+  e.preventDefault();
+  const entry={
+    fechaISO:new Date(document.getElementById('fecha').value).toISOString(),
+    nombre:document.getElementById('nombre').value,
+    zona:document.getElementById('zona').value,
+    autor:document.getElementById('autor').value,
+    crew:document.getElementById('crew').value,
+    duracion:parseInt(document.getElementById('duracion').value),
+    estado:document.getElementById('estado').value,
+    obs:document.getElementById('obs').value
+  };
+  data.push(entry);
+  form.reset();
+  render();
+});
+
+function editEntry(index){
+  const d=data[index];
+  document.getElementById('fecha').value=d.fechaISO.slice(0,16);
+  document.getElementById('nombre').value=d.nombre;
+  document.getElementById('zona').value=d.zona;
+  document.getElementById('autor').value=d.autor;
+  document.getElementById('crew').value=d.crew;
+  document.getElementById('duracion').value=d.duracion;
+  document.getElementById('estado').value=d.estado;
+  document.getElementById('obs').value=d.obs;
+  deleteEntry(index);
+}
+
+function deleteEntry(index){
+  if(confirm('¿Borrar este registro?')){ data.splice(index,1); render(); }
+}
+
+exportBtn.addEventListener('click',()=>{
+  const csv=data.map(d=>`${d.fechaISO},${d.nombre},${d.zona},${d.autor},${d.crew},${d.estado},${d.duracion},${d.obs}`).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download='grafitis.csv';a.click();URL.revokeObjectURL(url);
+});
+
+importBtn.addEventListener('click',()=>{ importFile.click(); });
+importFile.addEventListener('change', e=>{
+  const file=e.target.files[0];
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    const lines=ev.target.result.split('\n');
+    lines.forEach(line=>{
+      const [fechaISO,nombre,zona,autor,crew,estado,duracion,obs]=line.split(',');
+      if(fechaISO) data.push({fechaISO,nombre,zona,autor,crew,estado,duracion:parseInt(duracion),obs});
+    });
+    render();
+  }
+  reader.readAsText(file);
+});
+
+clearBtn.addEventListener('click',()=>{
+  if(confirm('¿Borrar todos los registros?')){ data=[]; render(); }
+});
+
+// Actualizar tiempos cada minuto
+setInterval(render,60000);
+render();
+</script>
+
+</body>
+</html>
